@@ -222,6 +222,12 @@ esp_err_t Panel7in3::sendSleepModeCommand(esp_lcd_panel_io_handle_t io) {
   return ESP_OK;
 }
 
+void Panel7in3::sendCommand(const EpdCommands::Command &command,
+                            esp_lcd_panel_io_handle_t io) {
+  ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io, command.opcode, command.data,
+                                            command.dataSize));
+}
+
 esp_err_t Panel7in3::registerBusyCompleteCallback(BusyCompleteCallback callback,
                                                   void *user_ctx) {
   if (callback == nullptr) {
@@ -270,54 +276,67 @@ esp_err_t Panel7in3::panelInit(esp_lcd_panel_t *panel) {
   // epaper register init INFO: hard to read
   uint8_t customDataCmdOne[] = {0x49, 0x55, 0x20, 0x08, 0x09, 0x18};
   self->sendCommand(
-      EpdCommands::create(0xAA, customDataCmdOne, sizeof(customDataCmdOne)));
+      EpdCommands::create(0xAA, customDataCmdOne, sizeof(customDataCmdOne)),
+      io);
 
   uint8_t customDataCmdTwo[] = {0x3F};
   self->sendCommand(
-      EpdCommands::create(0x01, customDataCmdTwo, sizeof(customDataCmdTwo)));
+      EpdCommands::create(0x01, customDataCmdTwo, sizeof(customDataCmdTwo)),
+      io);
 
   uint8_t customDataCmdThree[] = {0x5F, 0x69};
-  self->sendCommand(EpdCommands::create(0x00, customDataCmdThree,
-                                        sizeof(customDataCmdThree)));
+  self->sendCommand(
+      EpdCommands::create(0x00, customDataCmdThree, sizeof(customDataCmdThree)),
+      io);
 
   uint8_t customDataCmdFour[] = {0x00, 0x54, 0x00, 0x44};
   self->sendCommand(
-      EpdCommands::create(0x03, customDataCmdFour, sizeof(customDataCmdFour)));
+      EpdCommands::create(0x03, customDataCmdFour, sizeof(customDataCmdFour)),
+      io);
 
   uint8_t customDataCmdFive[] = {0x40, 0x1F, 0x1F, 0x2C};
   self->sendCommand(
-      EpdCommands::create(0x05, customDataCmdFive, sizeof(customDataCmdFive)));
+      EpdCommands::create(0x05, customDataCmdFive, sizeof(customDataCmdFive)),
+      io);
 
   uint8_t customDataCmdSix[] = {0x6F, 0x1F, 0x17, 0x49};
   self->sendCommand(
-      EpdCommands::create(0x06, customDataCmdSix, sizeof(customDataCmdSix)));
+      EpdCommands::create(0x06, customDataCmdSix, sizeof(customDataCmdSix)),
+      io);
 
   uint8_t customDataCmdSeven[] = {0x6F, 0x1F, 0x1F, 0x22};
-  self->sendCommand(EpdCommands::create(0x08, customDataCmdSeven,
-                                        sizeof(customDataCmdSeven)));
+  self->sendCommand(
+      EpdCommands::create(0x08, customDataCmdSeven, sizeof(customDataCmdSeven)),
+      io);
 
   uint8_t customDataCmdEight[] = {0x03};
-  self->sendCommand(EpdCommands::create(0x30, customDataCmdEight,
-                                        sizeof(customDataCmdEight)));
+  self->sendCommand(
+      EpdCommands::create(0x30, customDataCmdEight, sizeof(customDataCmdEight)),
+      io);
 
   uint8_t customDataCmdNine[] = {0x3F};
   self->sendCommand(
-      EpdCommands::create(0x50, customDataCmdNine, sizeof(customDataCmdNine)));
+      EpdCommands::create(0x50, customDataCmdNine, sizeof(customDataCmdNine)),
+      io);
 
   uint8_t customDataCmdTen[] = {0x02, 0x00};
   self->sendCommand(
-      EpdCommands::create(0x60, customDataCmdTen, sizeof(customDataCmdTen)));
+      EpdCommands::create(0x60, customDataCmdTen, sizeof(customDataCmdTen)),
+      io);
 
   uint8_t customDataCmdEleven[] = {0x03, 0x20, 0x01, 0xE0};
   self->sendCommand(EpdCommands::create(0x61, customDataCmdEleven,
-                                        sizeof(customDataCmdEleven)));
+                                        sizeof(customDataCmdEleven)),
+                    io);
 
   uint8_t customDataCmdTwelve[] = {0x01};
   self->sendCommand(EpdCommands::create(0x84, customDataCmdTwelve,
-                                        sizeof(customDataCmdTwelve)));
+                                        sizeof(customDataCmdTwelve)),
+                    io);
   uint8_t customDataCmdThirteen[] = {0x2F};
   self->sendCommand(EpdCommands::create(0xE3, customDataCmdThirteen,
-                                        sizeof(customDataCmdThirteen)));
+                                        sizeof(customDataCmdThirteen)),
+                    io);
   // epaper register init end
 
   self->sendPowerOnCommand(io);

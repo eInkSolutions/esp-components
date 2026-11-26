@@ -79,7 +79,8 @@ private:
   BusyCompleteCallback busyCompleteCallback_ = nullptr;
   void *busyCompleteUserCtx_ = nullptr;
 
-  void sendCommand(const EpdCommands::Command &command);
+  void sendCommand(const EpdCommands::Command &command,
+                   esp_lcd_panel_io_handle_t io);
   void sendData(const uint8_t *data, size_t size);
 
   esp_err_t esp_lcd_new_panel_7in3e(

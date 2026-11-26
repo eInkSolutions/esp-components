@@ -22,10 +22,9 @@
 
 // #################### Load Image from .bin file #######################
 extern const uint8_t
-    splash_logo_bin_start[] asm("_binary_assets_splash_logo_bin_start");
+    splash_logo_bin_start[] asm("_binary_splash_logo_bin_start");
 
-extern const uint8_t
-    splash_logo_bin_end[] asm("_binary_assets_splash_logo_bin_end");
+extern const uint8_t splash_logo_bin_end[] asm("_binary_splash_logo_bin_end");
 // ########################################################################
 
 static const char *TAG = "MAIN";
