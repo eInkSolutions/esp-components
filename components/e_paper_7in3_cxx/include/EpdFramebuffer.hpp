@@ -2,6 +2,8 @@
 
 #include "esp_err.h"
 #include <array>
+#include <cstdlib>
+#include <cstring>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -112,10 +114,15 @@ class Framebuffer {
 public:
   static constexpr uint16_t WIDTH = 800;
   static constexpr uint16_t HEIGHT = 480;
-  static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT / 8;
+  static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT / 2;
 
   Framebuffer() = default;
   ~Framebuffer() { release(); }
+
+  // Dont allow shallow copy operator and constructor for this since the data is
+  // owned and could lead to double pointers
+  Framebuffer(const Framebuffer &) = delete;
+  Framebuffer &operator=(const Framebuffer &) = delete;
 
   constexpr uint16_t width() const { return WIDTH; }
   constexpr uint16_t height() const { return HEIGHT; }
@@ -163,8 +170,28 @@ public:
   uint8_t *data() { return data_; }
   const uint8_t *data() const { return data_; }
 
-  esp_err_t allocate();
-  void release();
+  esp_err_t allocate() {
+    if (data_ != nullptr) {
+      return ESP_OK;
+    }
+
+    data_ = static_cast<uint8_t *>(malloc(BUFFER_SIZE));
+
+    if (!data_) {
+      return ESP_ERR_NO_MEM;
+    }
+
+    memset(data_, 0xFF, BUFFER_SIZE);
+
+    return ESP_OK;
+  }
+
+  void release() {
+    if (data_ != nullptr) {
+      free(data_);
+      data_ = nullptr;
+    }
+  }
 
 private:
   uint8_t *data_ = nullptr;

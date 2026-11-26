@@ -23,7 +23,8 @@ typedef struct {
 class Panel7in3 {
 public:
   Panel7in3(esp_lcd_panel_io_handle_t io,
-            const esp_lcd_panel_dev_config_t *const panel_dev_config) {
+            const esp_lcd_panel_dev_config_t *const panel_dev_config)
+      : io_(io) {
     esp_lcd_new_panel_7in3e(panel_dev_config);
   }
 
@@ -49,6 +50,8 @@ public:
   Framebuffer &framebuffer() { return framebuffer_; }
 
   const Framebuffer &framebuffer() const { return framebuffer_; }
+
+  esp_lcd_panel_handle_t getEspLcdPanelHandleType() { return panel_handle_; }
 
 private:
   TickType_t timeout_ = pdMS_TO_TICKS(30000);
