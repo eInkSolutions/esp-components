@@ -49,12 +49,19 @@ esp_err_t loadSplash(Epd::Framebuffer &framebuffer) {
 // section "GPIO Assignment"
 // --------------------------------------------------
 
-#define EPD_MOSI GPIO_NUM_11
-#define EPD_SCLK GPIO_NUM_12
-#define EPD_CS GPIO_NUM_10
-#define EPD_DC GPIO_NUM_9
-#define EPD_RST GPIO_NUM_14
-#define EPD_BUSY GPIO_NUM_13
+// #define EPD_MOSI GPIO_NUM_11
+// #define EPD_SCLK GPIO_NUM_12
+// #define EPD_CS GPIO_NUM_10
+// #define EPD_DC GPIO_NUM_9
+// #define EPD_RST GPIO_NUM_14
+// #define EPD_BUSY GPIO_NUM_13
+
+#define EPD_MOSI GPIO_NUM_23 // HSPI_MOSI
+#define EPD_SCLK GPIO_NUM_18 // HSPI_CLK
+#define EPD_CS GPIO_NUM_5    // Can be routed separately
+#define EPD_DC GPIO_NUM_26
+#define EPD_RST GPIO_NUM_25  // Reassigned GPIO
+#define EPD_BUSY GPIO_NUM_34 // Reassigned GPIO
 
 // --------------------------------------------------
 // SPI CONFIGURATION
@@ -110,6 +117,7 @@ extern "C" void app_main(void) {
   io_config.lcd_param_bits = 8;
   io_config.flags.dc_low_on_data = 0;
   io_config.flags.octal_mode = 0;
+  // io_config.on_color_trans_done TODO: needed for chunk sending
 
   esp_lcd_panel_io_handle_t io_handle = nullptr;
 
@@ -122,19 +130,30 @@ extern "C" void app_main(void) {
   // 3. Configure panel GPIOs
   // ----------------------------------------------
 
-  gpio_config_t gpio_conf = {};
+  // Reset GPIO
+  gpio_config_t rst_conf = {};
 
-  gpio_conf.pin_bit_mask = (1ULL << EPD_RST) | (1ULL << EPD_BUSY);
+  rst_conf.pin_bit_mask = (1ULL << EPD_RST);
+  rst_conf.mode = GPIO_MODE_OUTPUT;
+  rst_conf.pull_up_en = GPIO_PULLUP_DISABLE;
+  rst_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
+  rst_conf.intr_type = GPIO_INTR_DISABLE;
 
-  gpio_conf.mode = GPIO_MODE_INPUT_OUTPUT;
-  gpio_conf.pull_up_en = GPIO_PULLUP_DISABLE;
-  gpio_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
-  gpio_conf.intr_type = GPIO_INTR_DISABLE;
+  ESP_ERROR_CHECK(gpio_config(&rst_conf));
+
+  // Busy GPIO
+  gpio_config_t busy_conf = {};
+
+  busy_conf.pin_bit_mask = (1ULL << EPD_BUSY);
+  busy_conf.mode = GPIO_MODE_INPUT;
+  busy_conf.pull_up_en = GPIO_PULLUP_DISABLE;
+  busy_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;
+  busy_conf.intr_type = GPIO_INTR_DISABLE;
+
+  ESP_ERROR_CHECK(gpio_config(&busy_conf));
 
   // Your driver should configure BUSY separately
   // when busy interrupts are enabled.
-
-  ESP_ERROR_CHECK(gpio_config(&gpio_conf));
 
   // ----------------------------------------------
   // 4. Configure e-paper panel
@@ -156,8 +175,12 @@ extern "C" void app_main(void) {
   // 5. Create your Panel7in3 instance
   // ----------------------------------------------
   Epd::Panel7in3 epd(io_handle, &panel_config, width, height, pixels_per_byte);
+  ESP_LOGI(TAG, "Calling epd.init()");
+  esp_err_t ret = epd.init();
 
-  ESP_ERROR_CHECK(epd.init());
+  ESP_LOGI(TAG, "epd.init() returned: %s", esp_err_to_name(ret));
+
+  ESP_ERROR_CHECK(ret);
 
   // You need to call your panel constructor/factory
   // and connect the SPI IO handle here.
@@ -179,8 +202,14 @@ extern "C" void app_main(void) {
   //
   // ESP_ERROR_CHECK(esp_lcd_panel_reset(epd.panel_handle_));
   // ESP_ERROR_CHECK(esp_lcd_panel_init(epd.panel_handle_));
-  //
-  ESP_ERROR_CHECK(esp_lcd_panel_init(epd.getEspLcdPanelHandleType()));
+
+  ESP_LOGI(TAG, "Calling esp_lcd_panel_init()");
+
+  ret = esp_lcd_panel_init(epd.getEspLcdPanelHandleType());
+
+  ESP_LOGI(TAG, "esp_lcd_panel_init() returned: %s", esp_err_to_name(ret));
+
+  ESP_ERROR_CHECK(ret);
 
   ESP_LOGI(TAG, "E-paper initialization complete");
 

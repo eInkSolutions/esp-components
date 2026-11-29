@@ -1,4 +1,5 @@
 #include "EpdFramebuffer.hpp"
+#include "esp_heap_caps.h"
 #include <cstring>
 
 using namespace Epd;
@@ -11,8 +12,8 @@ esp_err_t Framebuffer::allocate() {
     return ESP_OK;
   }
 
-  data_ = static_cast<uint8_t *>(malloc(bufferSize()));
-
+  data_ = static_cast<uint8_t *>(
+      heap_caps_malloc(bufferSize(), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!data_) {
     return ESP_ERR_NO_MEM;
   }

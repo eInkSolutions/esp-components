@@ -8,7 +8,12 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_io_interface.h"
 #include "esp_lcd_panel_ops.h"
+#include "esp_log.h"
+#include "esp_log_level.h"
+#include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
 #include "lwip/priv/nd6_priv.h"
+#include "portmacro.h"
 #include "soc/gpio_num.h"
 #include <cstddef>
 #include <cstdint>
@@ -115,7 +120,14 @@ esp_err_t Panel7in3::waitUntilIdle() {
 
 #else
 
+  const TickType_t start = xTaskGetTickCount();
+
   while (gpio_get_level(busyGpio_) == 0) {
+    if ((xTaskGetTickCount() - start) >= pdMS_TO_TICKS(40000)) {
+      ESP_LOGE(TAG, "Timeout waiting for EPD BUSY");
+
+      return ESP_ERR_TIMEOUT;
+    }
     vTaskDelay(pdMS_TO_TICKS(15));
   }
 
@@ -142,23 +154,31 @@ esp_err_t Panel7in3::drawImage(const Epd::Framebuffer &framebuffer) {
   esp_lcd_panel_io_handle_t io = io_;
 
   if (!framebuffer.data()) {
+    ESP_LOGE(TAG, "No data object");
     return ESP_ERR_INVALID_ARG;
-  }
-
-  if (framebuffer.width() != width_ || framebuffer.height() != height_) {
-    return ESP_ERR_INVALID_SIZE;
   }
 
   // Make sure display is turned on
   ESP_RETURN_ON_ERROR(sendPowerOnCommand(io), TAG,
                       "error sending PowerOff command to epaper display.");
+  ESP_LOGI(TAG, "Sended Power On Command");
   ESP_RETURN_ON_ERROR(waitUntilIdle(), TAG, "refresh handling error");
 
+  ESP_LOGI(TAG, "Sending bitmap now...");
   // TODO: implement more
-  ESP_RETURN_ON_ERROR(esp_lcd_panel_draw_bitmap(this->panel_handle_, 0, 0,
-                                                width_, height_,
-                                                framebuffer.data()),
-                      TAG, "error transferring framebuffer");
+  // ESP_RETURN_ON_ERROR(
+  //     esp_lcd_panel_draw_bitmap(this->panel_handle_, 0, 0,
+  //     framebuffer.width(),
+  //                               framebuffer.height(), framebuffer.data()),
+  //     TAG, "error transferring framebuffer");
+  esp_err_t err =
+      esp_lcd_panel_draw_bitmap(this->panel_handle_, 0, 0, framebuffer.width(),
+                                framebuffer.height(), framebuffer.data());
+
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "draw_bitmap failed: %s (0x%x)", esp_err_to_name(err), err);
+    return err;
+  }
 
   // Refresh screen here
   ESP_RETURN_ON_ERROR(refresh(io), TAG,
@@ -168,6 +188,8 @@ esp_err_t Panel7in3::drawImage(const Epd::Framebuffer &framebuffer) {
   ESP_RETURN_ON_ERROR(sendPowerOffCommand(io), TAG,
                       "error sending PowerOff command to epaper display.");
   ESP_RETURN_ON_ERROR(waitUntilIdle(), TAG, "refresh handling error");
+
+  ESP_LOGI(TAG, "finished!");
   return ESP_OK;
 }
 
@@ -271,7 +293,7 @@ esp_err_t Panel7in3::panelInit(esp_lcd_panel_t *panel) {
   esp_lcd_panel_io_handle_t io = self->io_;
 
   // Software Reset (SWRST)
-  self->reset();
+  ESP_RETURN_ON_ERROR(self->reset(), TAG, "Panel reset failed");
 
   // epaper register init INFO: hard to read
   uint8_t customDataCmdOne[] = {0x49, 0x55, 0x20, 0x08, 0x09, 0x18};
@@ -361,14 +383,15 @@ esp_err_t Panel7in3::panelDel(esp_lcd_panel_t *panel) {
 
 esp_err_t Panel7in3::panelDispOnOff(esp_lcd_panel_t *panel, bool on_off) {
   auto *self = __containerof(panel, Panel7in3, panel_);
-  esp_lcd_panel_io_handle_t io = self->io_;
 
   if (on_off) {
-    self->sendPowerOnCommand(io);
-    self->waitUntilIdle();
+    ESP_RETURN_ON_ERROR(self->sendPowerOnCommand(self->io_), TAG,
+                        "Power ON failed");
+
+    ESP_RETURN_ON_ERROR(self->waitUntilIdle(), TAG, "Power ON timeout");
   } else {
-    // Sleep Mode
-    self->sendSleepModeCommand(io);
+    ESP_RETURN_ON_ERROR(self->sendSleepModeCommand(self->io_), TAG,
+                        "Sleep command failed");
   }
 
   return ESP_OK;
@@ -378,9 +401,12 @@ esp_err_t Panel7in3::panelDrawBitmap(esp_lcd_panel_t *panel, int x_start,
                                      int y_start, int x_end, int y_end,
                                      const void *color_data) {
   auto *self = __containerof(panel, Panel7in3, panel_);
-  if (gpio_get_level(self->busyGpio_)) {
+  // TODO: use wauting function instead
+  if (!gpio_get_level(self->busyGpio_)) {
     return ESP_ERR_NOT_FINISHED;
   }
+
+  // TODO: have to use chunking SPI transmition here!
 
   ESP_RETURN_ON_FALSE(color_data, ESP_ERR_INVALID_ARG, TAG, "bitmap is null");
   ESP_RETURN_ON_FALSE((x_start < x_end) && (y_start < y_end),

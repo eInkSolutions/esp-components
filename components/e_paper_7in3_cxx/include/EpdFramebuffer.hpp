@@ -1,6 +1,7 @@
 #pragma once
 
 #include "esp_err.h"
+#include <cstddef>
 #include <cstdint>
 
 namespace Epd {
@@ -126,7 +127,9 @@ public:
 
   constexpr uint16_t width() const { return width_; }
   constexpr uint16_t height() const { return height_; }
-  constexpr uint16_t bufferSize() const { return width_ * height_ / 2; }
+  constexpr size_t bufferSize() const {
+    return static_cast<size_t>(width_) * height_ / 2;
+  }
 
   constexpr uint16_t bytesPerRow() const { return (width_ + 1) / 2; }
 

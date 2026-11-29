@@ -68,9 +68,6 @@ private:
   bool resetLevel_;
   bool busyLevel_;
 
-  uint16_t width_;
-  uint16_t height_;
-
   bool mirrorX_;
   bool mirrorY_;
   bool swapXY_;
