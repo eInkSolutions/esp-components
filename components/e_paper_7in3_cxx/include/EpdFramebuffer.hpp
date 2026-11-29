@@ -1,11 +1,7 @@
 #pragma once
 
 #include "esp_err.h"
-#include <array>
-#include <cstdlib>
-#include <cstring>
-#include <stddef.h>
-#include <stdint.h>
+#include <cstdint>
 
 namespace Epd {
 
@@ -111,12 +107,16 @@ namespace Epd {
 /// The Framebuffer object itself only stores a pointer and the two
 /// dimensions; it does not contain a copy of the framebuffer.
 class Framebuffer {
-public:
-  static constexpr uint16_t WIDTH = 800;
-  static constexpr uint16_t HEIGHT = 480;
-  static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT / 2;
+private:
+  uint16_t width_;
+  uint16_t height_;
+  [[maybe_unused]] uint8_t pixelsPerByte_; // TODO: use this instead for "/ 2"
 
-  Framebuffer() = default;
+  uint8_t *data_ = nullptr;
+
+public:
+  Framebuffer() = delete;
+  Framebuffer(uint16_t width, uint16_t height, uint8_t pixelsPerByte);
   ~Framebuffer() { release(); }
 
   // Dont allow shallow copy operator and constructor for this since the data is
@@ -124,13 +124,14 @@ public:
   Framebuffer(const Framebuffer &) = delete;
   Framebuffer &operator=(const Framebuffer &) = delete;
 
-  constexpr uint16_t width() const { return WIDTH; }
-  constexpr uint16_t height() const { return HEIGHT; }
+  constexpr uint16_t width() const { return width_; }
+  constexpr uint16_t height() const { return height_; }
+  constexpr uint16_t bufferSize() const { return width_ * height_ / 2; }
 
-  constexpr uint16_t bytesPerRow() const { return (WIDTH + 1) / 2; }
+  constexpr uint16_t bytesPerRow() const { return (width_ + 1) / 2; }
 
   constexpr size_t size() const {
-    return static_cast<size_t>(bytesPerRow()) * HEIGHT;
+    return static_cast<size_t>(bytesPerRow()) * height_;
   }
 
   constexpr uint16_t byteX(uint16_t pixelX) const { return pixelX / 2; }
@@ -167,34 +168,11 @@ public:
     }
   }
 
+  esp_err_t allocate();
+  void release();
+
   uint8_t *data() { return data_; }
   const uint8_t *data() const { return data_; }
-
-  esp_err_t allocate() {
-    if (data_ != nullptr) {
-      return ESP_OK;
-    }
-
-    data_ = static_cast<uint8_t *>(malloc(BUFFER_SIZE));
-
-    if (!data_) {
-      return ESP_ERR_NO_MEM;
-    }
-
-    memset(data_, 0xFF, BUFFER_SIZE);
-
-    return ESP_OK;
-  }
-
-  void release() {
-    if (data_ != nullptr) {
-      free(data_);
-      data_ = nullptr;
-    }
-  }
-
-private:
-  uint8_t *data_ = nullptr;
 };
 
 } // namespace Epd

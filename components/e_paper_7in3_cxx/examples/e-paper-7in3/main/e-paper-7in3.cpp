@@ -32,7 +32,7 @@ static const char *TAG = "MAIN";
 esp_err_t loadSplash(Epd::Framebuffer &framebuffer) {
   const size_t size = splash_logo_bin_end - splash_logo_bin_start;
 
-  if (size != Epd::Framebuffer::BUFFER_SIZE) {
+  if (size != framebuffer.bufferSize()) {
     ESP_LOGE(TAG, "Invalid site for image data: %u", (unsigned)size);
     return ESP_ERR_INVALID_STATE;
   }
@@ -62,6 +62,13 @@ esp_err_t loadSplash(Epd::Framebuffer &framebuffer) {
 
 #define EPD_SPI_HOST SPI2_HOST
 #define EPD_SPI_CLOCK_HZ (10 * 1000 * 1000)
+
+// --------------------------------------------------
+// Panel Diimensions CONFIGURATION
+// --------------------------------------------------
+constexpr uint16_t width = 800;
+constexpr uint16_t height = 480;
+constexpr uint8_t pixels_per_byte = 2;
 
 // --------------------------------------------------
 // MAIN
@@ -148,7 +155,7 @@ extern "C" void app_main(void) {
   // ----------------------------------------------
   // 5. Create your Panel7in3 instance
   // ----------------------------------------------
-  Epd::Panel7in3 epd(io_handle, &panel_config);
+  Epd::Panel7in3 epd(io_handle, &panel_config, width, height, pixels_per_byte);
 
   ESP_ERROR_CHECK(epd.init());
 

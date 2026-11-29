@@ -10,6 +10,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <cstddef>
+#include <cstdint>
 
 namespace Epd {
 
@@ -23,8 +24,9 @@ typedef struct {
 class Panel7in3 {
 public:
   Panel7in3(esp_lcd_panel_io_handle_t io,
-            const esp_lcd_panel_dev_config_t *const panel_dev_config)
-      : io_(io) {
+            const esp_lcd_panel_dev_config_t *const panel_dev_config,
+            uint16_t width, uint16_t height, uint8_t pixelsPerByte)
+      : io_(io), framebuffer_(width, height, pixelsPerByte) {
     esp_lcd_new_panel_7in3e(panel_dev_config);
   }
 
