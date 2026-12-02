@@ -23,7 +23,24 @@
 const static char *TAG = "EPD_DRIVER";
 
 namespace Epd {
-esp_err_t Panel7in3::init() {
+
+bool Panel7in3::onColorTransferDone(esp_lcd_panel_io_handle_t panel_io,
+                                    esp_lcd_panel_io_event_data_t *edata,
+                                    void *user_ctx) {
+  auto *self = static_cast<Panel7in3 *>(user_ctx);
+
+  BaseType_t highPriorityTaskWoken = pdFALSE;
+
+  xSemaphoreGiveFromISR(self->transferDoneSemaphore_, &highPriorityTaskWoken);
+
+  return highPriorityTaskWoken == pdTRUE;
+}
+
+esp_err_t Panel7in3::init(esp_lcd_panel_io_handle_t io) {
+  io_ = io;
+  ESP_RETURN_ON_ERROR(esp_lcd_new_panel_7in3e(panel_dev_config_), TAG,
+                      "Failed creating new panel");
+
 #ifdef CONFIG_EPD_BUSY_INTERRUPT_ENABLED
 
   // make sure busy pin is not GPIO36 or GPIO39
@@ -189,13 +206,13 @@ esp_err_t Panel7in3::drawImage(const Epd::Framebuffer &framebuffer) {
   return ESP_OK;
 }
 
-esp_err_t Panel7in3::sendDrawCommand(esp_lcd_panel_io_handle_t io,
-                                     const void *color_data, size_t size) {
+esp_err_t Panel7in3::sendDrawCommand(esp_lcd_panel_io_handle_t io) {
   EpdCommands::Command startCommand = EpdCommands::DataStart;
 
-  ESP_RETURN_ON_ERROR(
-      esp_lcd_panel_io_tx_color(io, startCommand.opcode, color_data, size), TAG,
-      "data framebuffer transmition err");
+  ESP_RETURN_ON_ERROR(esp_lcd_panel_io_tx_param(io, startCommand.opcode,
+                                                startCommand.data,
+                                                startCommand.dataSize),
+                      TAG, "data start framebuffer transmition err");
 
   return ESP_OK;
 }

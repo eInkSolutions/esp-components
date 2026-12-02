@@ -23,19 +23,17 @@ typedef struct {
 
 class Panel7in3 {
 public:
-  Panel7in3(esp_lcd_panel_io_handle_t io,
-            const esp_lcd_panel_dev_config_t *const panel_dev_config,
+  Panel7in3(const esp_lcd_panel_dev_config_t *const panel_dev_config,
             uint16_t width, uint16_t height, uint8_t pixelsPerByte)
-      : io_(io), framebuffer_(width, height, pixelsPerByte) {
-    esp_lcd_new_panel_7in3e(panel_dev_config);
-  }
+      : io_(nullptr), panel_dev_config_(panel_dev_config),
+        framebuffer_(width, height, pixelsPerByte) {}
 
   ~Panel7in3();
 
   Panel7in3(const Panel7in3 &) = delete;
   Panel7in3 &operator=(const Panel7in3 &) = delete;
 
-  esp_err_t init();
+  esp_err_t init(esp_lcd_panel_io_handle_t io);
 
   esp_err_t drawImage(const Epd::Framebuffer &framebuffer);
 
@@ -55,12 +53,19 @@ public:
 
   esp_lcd_panel_handle_t getEspLcdPanelHandleType() { return panel_handle_; }
 
+  static bool onColorTransferDone(esp_lcd_panel_io_handle_t panel_io,
+                                  esp_lcd_panel_io_event_data_t *edata,
+                                  void *user_ctx);
+
+  SemaphoreHandle_t transferDoneSemaphore_;
+
 private:
   TickType_t timeout_ = pdMS_TO_TICKS(30000);
 
   esp_lcd_panel_t panel_{};
   esp_lcd_panel_handle_t panel_handle_ = nullptr;
   esp_lcd_panel_io_handle_t io_ = nullptr;
+  const esp_lcd_panel_dev_config_t *panel_dev_config_;
 
   gpio_num_t resetGpio_ = GPIO_NUM_NC;
   gpio_num_t busyGpio_;
@@ -85,8 +90,7 @@ private:
   esp_err_t esp_lcd_new_panel_7in3e(
       const esp_lcd_panel_dev_config_t *const panel_dev_config);
 
-  esp_err_t sendDrawCommand(esp_lcd_panel_io_handle_t io,
-                            const void *color_data, size_t size);
+  esp_err_t sendDrawCommand(esp_lcd_panel_io_handle_t io);
   esp_err_t sendRefreshCommand(esp_lcd_panel_io_handle_t io);
   esp_err_t sendPowerOnCommand(esp_lcd_panel_io_handle_t io);
   esp_err_t sendPowerOffCommand(esp_lcd_panel_io_handle_t io);

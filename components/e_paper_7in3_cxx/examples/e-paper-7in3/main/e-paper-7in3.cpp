@@ -85,6 +85,23 @@ extern "C" void app_main(void) {
   ESP_LOGI(TAG, "Starting e-paper application");
 
   // ----------------------------------------------
+  // 4. Configure e-paper panel
+  // ----------------------------------------------
+
+  esp_lcd_panel_dev_config_t panel_config = {};
+
+  panel_config.reset_gpio_num = EPD_RST;
+  panel_config.bits_per_pixel = 4;
+
+  // Your custom vendor configuration
+  Epd::esp_lcd_panel7in3_config_t epd_config = {};
+
+  epd_config.busy_gpio_num = EPD_BUSY;
+
+  panel_config.vendor_config = &epd_config;
+  Epd::Panel7in3 epd(&panel_config, width, height, pixels_per_byte);
+
+  // ----------------------------------------------
   // 1. Initialize SPI bus
   // ----------------------------------------------
 
@@ -117,7 +134,8 @@ extern "C" void app_main(void) {
   io_config.lcd_param_bits = 8;
   io_config.flags.dc_low_on_data = 0;
   io_config.flags.octal_mode = 0;
-  // io_config.on_color_trans_done TODO: needed for chunk sending
+  io_config.on_color_trans_done = Epd::Panel7in3::onColorTransferDone;
+  io_config.user_ctx = &epd;
 
   esp_lcd_panel_io_handle_t io_handle = nullptr;
 
@@ -156,27 +174,12 @@ extern "C" void app_main(void) {
   // when busy interrupts are enabled.
 
   // ----------------------------------------------
-  // 4. Configure e-paper panel
-  // ----------------------------------------------
-
-  esp_lcd_panel_dev_config_t panel_config = {};
-
-  panel_config.reset_gpio_num = EPD_RST;
-  panel_config.bits_per_pixel = 4;
-
-  // Your custom vendor configuration
-  Epd::esp_lcd_panel7in3_config_t epd_config = {};
-
-  epd_config.busy_gpio_num = EPD_BUSY;
-
-  panel_config.vendor_config = &epd_config;
-
-  // ----------------------------------------------
   // 5. Create your Panel7in3 instance
   // ----------------------------------------------
-  Epd::Panel7in3 epd(io_handle, &panel_config, width, height, pixels_per_byte);
+  // Epd::Panel7in3 epd(io_handle, &panel_config, width, height,
+  // pixels_per_byte);
   ESP_LOGI(TAG, "Calling epd.init()");
-  esp_err_t ret = epd.init();
+  esp_err_t ret = epd.init(io_handle);
 
   ESP_LOGI(TAG, "epd.init() returned: %s", esp_err_to_name(ret));
 
