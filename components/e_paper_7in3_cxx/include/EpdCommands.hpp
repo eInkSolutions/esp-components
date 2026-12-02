@@ -51,15 +51,13 @@ public:
   };
 
   static constexpr uint8_t PowerOffData[] = {0x00};
-  static constexpr uint8_t PowerOnData[] = {0x00};
   static constexpr uint8_t DeepSleepData[] = {0xA5};
-  static constexpr uint8_t DataRefreshData[] = {0x01};
+  static constexpr uint8_t DataRefreshData[] = {0x00};
 
   static constexpr Command PowerOff{PowerOffOpcode, PowerOffData,
                                     sizeof(PowerOffData)};
 
-  static constexpr Command PowerOn{PowerOnOpcode, PowerOnData,
-                                   sizeof(PowerOnData)};
+  static constexpr Command PowerOn{PowerOnOpcode, nullptr, 0};
 
   static constexpr Command DeepSleep{DeepSleepOpcode, DeepSleepData,
                                      sizeof(DeepSleepData)};

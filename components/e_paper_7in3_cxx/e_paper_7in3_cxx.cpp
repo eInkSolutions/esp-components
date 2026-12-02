@@ -123,11 +123,11 @@ esp_err_t Panel7in3::waitUntilIdle() {
   const TickType_t start = xTaskGetTickCount();
 
   while (gpio_get_level(busyGpio_) == 0) {
-    if ((xTaskGetTickCount() - start) >= pdMS_TO_TICKS(40000)) {
-      ESP_LOGE(TAG, "Timeout waiting for EPD BUSY");
+    // if ((xTaskGetTickCount() - start) >= pdMS_TO_TICKS(40000)) {
+    // ESP_LOGE(TAG, "Timeout waiting for EPD BUSY");
 
-      return ESP_ERR_TIMEOUT;
-    }
+    // return ESP_ERR_TIMEOUT;
+    // }
     vTaskDelay(pdMS_TO_TICKS(15));
   }
 
@@ -158,12 +158,6 @@ esp_err_t Panel7in3::drawImage(const Epd::Framebuffer &framebuffer) {
     return ESP_ERR_INVALID_ARG;
   }
 
-  // Make sure display is turned on
-  ESP_RETURN_ON_ERROR(sendPowerOnCommand(io), TAG,
-                      "error sending PowerOff command to epaper display.");
-  ESP_LOGI(TAG, "Sended Power On Command");
-  ESP_RETURN_ON_ERROR(waitUntilIdle(), TAG, "refresh handling error");
-
   ESP_LOGI(TAG, "Sending bitmap now...");
   // TODO: implement more
   // ESP_RETURN_ON_ERROR(
@@ -180,14 +174,16 @@ esp_err_t Panel7in3::drawImage(const Epd::Framebuffer &framebuffer) {
     return err;
   }
 
+  ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(this->panel_handle_, true), TAG,
+                      "Turning on command failed!");
+
   // Refresh screen here
   ESP_RETURN_ON_ERROR(refresh(io), TAG,
                       "error sending refresh command to e-paper");
 
   // Turn off display to save consumption and not burn epaper display
-  ESP_RETURN_ON_ERROR(sendPowerOffCommand(io), TAG,
-                      "error sending PowerOff command to epaper display.");
-  ESP_RETURN_ON_ERROR(waitUntilIdle(), TAG, "refresh handling error");
+  ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(this->panel_handle_, false),
+                      TAG, "Failed to turn off display!");
 
   ESP_LOGI(TAG, "finished!");
   return ESP_OK;
@@ -386,13 +382,13 @@ esp_err_t Panel7in3::panelDispOnOff(esp_lcd_panel_t *panel, bool on_off) {
 
   if (on_off) {
     ESP_RETURN_ON_ERROR(self->sendPowerOnCommand(self->io_), TAG,
-                        "Power ON failed");
-
-    ESP_RETURN_ON_ERROR(self->waitUntilIdle(), TAG, "Power ON timeout");
+                        "Power ON failed!");
   } else {
-    ESP_RETURN_ON_ERROR(self->sendSleepModeCommand(self->io_), TAG,
-                        "Sleep command failed");
+    ESP_RETURN_ON_ERROR(self->sendPowerOffCommand(self->io_), TAG,
+                        "Power OFF failed!");
   }
+
+  ESP_RETURN_ON_ERROR(self->waitUntilIdle(), TAG, "Idle timeout");
 
   return ESP_OK;
 }
@@ -401,10 +397,6 @@ esp_err_t Panel7in3::panelDrawBitmap(esp_lcd_panel_t *panel, int x_start,
                                      int y_start, int x_end, int y_end,
                                      const void *color_data) {
   auto *self = __containerof(panel, Panel7in3, panel_);
-  // TODO: use wauting function instead
-  if (!gpio_get_level(self->busyGpio_)) {
-    return ESP_ERR_NOT_FINISHED;
-  }
 
   // TODO: have to use chunking SPI transmition here!
 
