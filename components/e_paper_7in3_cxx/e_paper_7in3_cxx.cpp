@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "esp_check.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_lcd_panel_interface.h"
 #include "esp_lcd_panel_io.h"
 #include "esp_lcd_panel_io_interface.h"
@@ -15,8 +16,10 @@
 #include "lwip/priv/nd6_priv.h"
 #include "portmacro.h"
 #include "soc/gpio_num.h"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <sys/cdefs.h>
 
@@ -217,6 +220,45 @@ esp_err_t Panel7in3::sendDrawCommand(esp_lcd_panel_io_handle_t io) {
   return ESP_OK;
 }
 
+esp_err_t Panel7in3::sendImageDataRoutine(esp_lcd_panel_io_handle_t io,
+                                          const void *colorData,
+                                          size_t colorSize) {
+  constexpr size_t CHUNK_SIZE = 4096;
+
+  // TODO: move transfer buffer creation to class (as member variable) to ensure
+  // it is always available
+  uint8_t *dmaBuffer =
+      (uint8_t *)heap_caps_malloc(CHUNK_SIZE, MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+
+  if (!dmaBuffer) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  const uint8_t *imageSrc = static_cast<const uint8_t *>(colorData);
+
+  esp_err_t ret = ESP_OK;
+
+  for (size_t offset = 0; offset < colorSize; offset += CHUNK_SIZE) {
+    size_t bytesToSend = std::min(CHUNK_SIZE, colorSize - offset);
+
+    memcpy(dmaBuffer, imageSrc + offset, bytesToSend);
+
+    ret = esp_lcd_panel_io_tx_color(io, -1, dmaBuffer, bytesToSend);
+
+    if (ret != ESP_OK) {
+      break;
+    }
+
+    if (xSemaphoreTake(transferDoneSemaphore_, portMAX_DELAY) != pdTRUE) {
+      ret = ESP_FAIL;
+      break;
+    }
+  }
+
+  heap_caps_free(dmaBuffer);
+  return ret;
+}
+
 esp_err_t Panel7in3::sendRefreshCommand(esp_lcd_panel_io_handle_t io) {
   EpdCommands::Command refreshCommand = EpdCommands::DataRefresh;
 
@@ -224,6 +266,17 @@ esp_err_t Panel7in3::sendRefreshCommand(esp_lcd_panel_io_handle_t io) {
                                                 refreshCommand.data,
                                                 refreshCommand.dataSize),
                       TAG, "refresh command error");
+  return ESP_OK;
+}
+
+esp_err_t Panel7in3::sendSecondSettingsCommand(esp_lcd_panel_io_handle_t io) {
+  EpdCommands::Command secondSettingsCommand = EpdCommands::SecondSettings;
+
+  ESP_RETURN_ON_ERROR(
+      esp_lcd_panel_io_tx_param(io, (int)secondSettingsCommand.opcode,
+                                secondSettingsCommand.data,
+                                secondSettingsCommand.dataSize),
+      TAG, "second settings command error");
   return ESP_OK;
 }
 
@@ -426,7 +479,21 @@ esp_err_t Panel7in3::panelDrawBitmap(esp_lcd_panel_t *panel, int x_start,
   const size_t height = y_end - y_start;
   const size_t len = width * height / 2;
 
-  return self->sendDrawCommand(self->io_, color_data, len);
+  ESP_RETURN_ON_ERROR(self->sendDrawCommand(self->io_), TAG,
+                      "Error sending draw Command!");
+
+  ESP_RETURN_ON_ERROR(self->sendImageDataRoutine(self->io_, color_data, len),
+                      TAG, "Error sending data to panel!");
+
+  // Turn on display and off
+  esp_lcd_panel_disp_on_off(self->panel_handle_, true);
+  // Second setings
+  self->sendSecondSettingsCommand(self->io_);
+  self->sendRefreshCommand(self->io_);
+  esp_lcd_panel_disp_on_off(self->panel_handle_, false);
+  self->waitUntilIdle();
+
+  return ESP_OK;
 }
 
 esp_err_t Panel7in3::esp_lcd_new_panel_7in3e(

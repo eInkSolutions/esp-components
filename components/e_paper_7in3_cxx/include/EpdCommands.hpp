@@ -43,6 +43,7 @@ public:
   static constexpr uint8_t DeepSleepOpcode = 0x07;
   static constexpr uint8_t DataStartOpcode = 0x10;
   static constexpr uint8_t DataRefreshOpcode = 0x12;
+  static constexpr uint8_t SecondSettingOpcode = 0x06;
 
   struct Command {
     uint8_t opcode;
@@ -53,6 +54,7 @@ public:
   static constexpr uint8_t PowerOffData[] = {0x00};
   static constexpr uint8_t DeepSleepData[] = {0xA5};
   static constexpr uint8_t DataRefreshData[] = {0x00};
+  static constexpr uint8_t SecondSettingData[] = {0x6F, 0x1F, 0x17, 0x49};
 
   static constexpr Command PowerOff{PowerOffOpcode, PowerOffData,
                                     sizeof(PowerOffData)};
@@ -66,6 +68,9 @@ public:
 
   static constexpr Command DataRefresh{DataRefreshOpcode, DataRefreshData,
                                        sizeof(DataRefreshData)};
+
+  static constexpr Command SecondSettings{
+      SecondSettingOpcode, SecondSettingData, sizeof(SecondSettingData)};
 
   static constexpr Command create(uint8_t opcode, const uint8_t *data = nullptr,
                                   size_t dataSize = 0) {

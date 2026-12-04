@@ -95,6 +95,10 @@ private:
   esp_err_t sendPowerOnCommand(esp_lcd_panel_io_handle_t io);
   esp_err_t sendPowerOffCommand(esp_lcd_panel_io_handle_t io);
   esp_err_t sendSleepModeCommand(esp_lcd_panel_io_handle_t io);
+  esp_err_t sendSecondSettingsCommand(esp_lcd_panel_io_handle_t io);
+
+  esp_err_t sendImageDataRoutine(esp_lcd_panel_io_handle_t io,
+                                 const void *colorData, size_t colorSize);
 
 #ifdef CONFIG_EPD_BUSY_INTERRUPT_ENABLED
   static void busyIsrHandler(void *arg);
